@@ -125,11 +125,11 @@ async function start() {
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
   const camPos = new THREE.Vector3();
 
-  function frame() {
+  function frame(fixedDt, skipRender = false) {
     const now = performance.now();
     const rawDt = (now - last) / 1000;
     last = now;
-    const dt = Math.min(rawDt, 1 / 30);
+    const dt = typeof fixedDt === 'number' ? fixedDt : Math.min(rawDt, 1 / 30);
     fpsAcc += rawDt; fpsFrames++;
     if (fpsAcc > 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
 
@@ -153,7 +153,7 @@ async function start() {
     camera.quaternion.copy(p.camQuat);
     camera.updateMatrixWorld(true);
 
-    portals.render(offscreenRT);
+    if (!skipRender) portals.render(offscreenRT);
 
     // HUD
     hud.arcs[0].classList.toggle('on', !!game.world.portals[0]);
@@ -171,27 +171,34 @@ async function start() {
     hud.gravity.innerHTML = `down <b>${axisName(p.g)}</b>`;
     hud.debug.textContent = `${backend} · ${fps.toFixed(0)} fps · ${portals.stats.renders} passes`;
   }
-  renderer.setAnimationLoop(frame);
+  // ?manual: no animation loop; advance with __gp.step() (headless tests on slow software GPUs).
+  if (!params.has('manual')) renderer.setAnimationLoop(frame);
+  const step = (n = 1, dtStep = 1 / 60) => { for (let i = 0; i < n; i++) frame(dtStep, i < n - 1); };
 
   // Offscreen capture (works where the canvas can't present, e.g. headless WebGPU). Returns a PNG data URL.
+  // Renders to a half-float target and applies the same Neutral tone mapping + sRGB encoding as the screen.
+  let captureRT = null;
   async function capture() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const w = size.x, h = size.y;
-    const rt = offscreenRT || new THREE.RenderTarget(w, h);
-    portals.render(rt);
-    const px = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
-    if (rt !== offscreenRT) rt.dispose();
+    if (!captureRT) captureRT = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType });
+    captureRT.setSize(w, h);
+    portals.render(captureRT);
+    const px = await renderer.readRenderTargetPixelsAsync(captureRT, 0, 0, w, h);
+    const half = THREE.DataUtils.fromHalfFloat;
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const ctx = c.getContext('2d');
     const img = ctx.createImageData(w, h);
-    const toSRGB = (v) => { const x = Math.min(1, v / 255); return 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055); };
-    const flip = !renderer.backend.isWebGPUBackend;
+    const enc = (x) => 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+    const rgb = [0, 0, 0];
     for (let y = 0; y < h; y++) {
-      const sy = flip ? h - 1 - y : y;
       for (let x = 0; x < w; x++) {
-        const i = (sy * w + x) * 4, o = (y * w + x) * 4;
-        img.data[o] = toSRGB(px[i]); img.data[o + 1] = toSRGB(px[i + 1]); img.data[o + 2] = toSRGB(px[i + 2]); img.data[o + 3] = 255;
+        const i = (y * w + x) * 4, o = (y * w + x) * 4;
+        for (let k = 0; k < 3; k++) rgb[k] = Math.max(0, half(px[i + k]) * renderer.toneMappingExposure);
+        neutralToneMap(rgb);
+        for (let k = 0; k < 3; k++) img.data[o + k] = enc(Math.min(1, rgb[k]));
+        img.data[o + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -199,7 +206,7 @@ async function start() {
   }
 
   // Hook for automated tests / tinkering from the console.
-  window.__gp = { THREE, game, view, portals, renderer, camera, scene, input, setPaused, backend, capture };
+  window.__gp = { THREE, game, view, portals, renderer, camera, scene, input, setPaused, backend, capture, step };
   statusEl.textContent = `Renderer: ${backend}`;
   document.documentElement.style.setProperty('--p0', '#' + PORTAL_COLORS[0].getHexString());
   document.documentElement.style.setProperty('--p1', '#' + PORTAL_COLORS[1].getHexString());
@@ -209,3 +216,18 @@ start().catch((err) => {
   console.error(err);
   statusEl.innerHTML = `<span id="error">Failed to start: ${err.message}</span>`;
 });
+
+// Khronos PBR Neutral tone mapping (same curve as THREE.NeutralToneMapping), in place on [r, g, b].
+function neutralToneMap(c) {
+  const start = 0.8 - 0.04, desat = 0.15;
+  const x = Math.min(c[0], c[1], c[2]);
+  const offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  for (let k = 0; k < 3; k++) c[k] -= offset;
+  const peak = Math.max(c[0], c[1], c[2]);
+  if (peak < start) return;
+  const d = 1 - start;
+  const newPeak = 1 - (d * d) / (peak + d - start);
+  for (let k = 0; k < 3; k++) c[k] *= newPeak / peak;
+  const g = 1 - 1 / (desat * (peak - newPeak) + 1);
+  for (let k = 0; k < 3; k++) c[k] = c[k] * (1 - g) + newPeak * g;
+}

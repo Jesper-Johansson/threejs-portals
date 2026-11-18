@@ -95,12 +95,12 @@ export function buildLevel() {
   ];
 
   const pointLights = [
-    { pos: [0, 5.5, 6], color: 0xfff4e8, intensity: 40, distance: 22 },
-    { pos: [0, 5, 15.5], color: 0xe8f0ff, intensity: 25, distance: 16 },
-    { pos: [0, 4, 23], color: 0xbfffd8, intensity: 14, distance: 18 },
-    { pos: [0, 5, 32], color: 0xe8f0ff, intensity: 25, distance: 16 },
-    { pos: [0, 8, 41], color: 0xfff4e8, intensity: 40, distance: 20 },
-    { pos: [0, 12.5, 43.5], color: 0xffe2a8, intensity: 12, distance: 8 },
+    { pos: [0, 3.5, 6], color: 0xfff4e8, intensity: 14, distance: 24 },
+    { pos: [0, 3, 15.5], color: 0xe8f0ff, intensity: 9, distance: 16 },
+    { pos: [0, 2, 23], color: 0xbfffd8, intensity: 7, distance: 18 },
+    { pos: [0, 3, 32], color: 0xe8f0ff, intensity: 9, distance: 16 },
+    { pos: [0, 5, 41], color: 0xfff4e8, intensity: 16, distance: 22 },
+    { pos: [0, 12.5, 43.5], color: 0xffe2a8, intensity: 8, distance: 8 },
   ];
 
   return {

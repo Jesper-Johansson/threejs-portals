@@ -53,7 +53,8 @@ The mouse-button mapping lives in `src/input.js` (`buttonToPortal`).
 - `?scale=0.5`: render portal views at reduced resolution
 - `?dpr=1`: cap the pixel ratio (default cap 1.5)
 - `?webgl`: force the WebGL2 backend
-- `?offscreen`: never present to the canvas (for headless testing; use `__gp.capture()`)
+- `?offscreen&manual`: headless testing. Frames go to a render target instead of the canvas, and nothing advances
+  until you call `__gp.step(n)`; `__gp.capture()` returns a PNG of the current view.
 
 ## How it works
 
@@ -85,4 +86,7 @@ npm test
 ```
 
 Headless simulations of the gameplay rules (no rendering): wall exits, the wall button with a cube, falling up,
-walking through floor-level wall portals, carrying a cube through a portal, death and respawn.
+walking through floor-level wall portals, carrying a cube through a portal, the 180° roll after a ceiling portal,
+death and respawn, and full runs through chambers 2 and 3.
+
+`npm run build:page` packages the game as a single HTML file (three.js from jsDelivr) in `dist/gravity-portals.html`.

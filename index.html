@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gravity Portals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
   <style>
     :root {
       --p0: #1ac7ff;
@@ -11,10 +14,15 @@
       --fg: #e9eef5;
       --muted: #9aa6b6;
       --panel: rgba(8, 11, 16, 0.82);
+      --bg: #05070a;
+      --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      color-scheme: dark;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070a; color: var(--fg);
-      font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg);
+      font: 14px/1.45 var(--font-body); }
     canvas { display: block; width: 100vw; height: 100vh; }
     .hud { position: fixed; pointer-events: none; }
     #crosshair { left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); }
@@ -31,28 +39,30 @@
     #health { left: 22px; bottom: 22px; width: 180px; height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
     #health > div { height: 100%; width: 100%; background: #e9eef5; transition: width 0.15s, background 0.2s; }
     #chamber { left: 22px; top: 18px; max-width: 520px; }
-    #chamber .name { font-weight: 650; letter-spacing: 0.02em; font-size: 15px; }
+    #chamber .name { font: 700 16px/1.3 var(--font-display); letter-spacing: 0.02em; }
     #chamber .hint { color: var(--muted); margin-top: 3px; transition: opacity 0.4s; }
     #toast { left: 50%; bottom: 16%; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
-      background: var(--panel); opacity: 0; transition: opacity 0.25s; white-space: nowrap; font-weight: 550; }
-    #gravity { right: 22px; top: 18px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+      background: var(--panel); opacity: 0; transition: opacity 0.25s; white-space: nowrap; font: 500 13px var(--font-mono); letter-spacing: 0.04em; }
+    #gravity { right: 22px; top: 18px; text-align: right; color: var(--muted); font: 13px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
     #gravity b { color: var(--fg); font-weight: 650; }
-    #debug { right: 22px; bottom: 18px; color: var(--muted); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+    #debug { right: 22px; bottom: 18px; color: var(--muted); font: 12px var(--font-mono); text-align: right; }
     #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       background: rgba(3, 5, 8, 0.72); backdrop-filter: blur(3px); cursor: pointer; padding: 16px; }
     #overlay.hidden { display: none; }
     .card { max-width: 560px; width: 100%; background: var(--panel); border: 1px solid rgba(255,255,255,0.08);
       border-radius: 12px; padding: 26px 28px; }
-    .card h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.01em; }
+    .card h1 { margin: 0 0 6px; font: 700 30px/1.1 var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
     .card p { margin: 0 0 14px; color: var(--muted); }
     .card .twist { color: var(--fg); }
     .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 14px 0 18px; }
-    .keys kbd { font: 12px ui-monospace, Menlo, monospace; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+    .keys kbd { font: 12px var(--font-mono); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
       border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
     .p0 { color: var(--p0); } .p1 { color: var(--p1); }
-    .cta { display: inline-block; font-weight: 650; padding: 8px 16px; border-radius: 8px; background: #e9eef5; color: #0a0d12; }
+    .cta { display: inline-block; font: 700 14px var(--font-display); letter-spacing: 0.02em; padding: 8px 16px; border-radius: 8px; background: #e9eef5; color: #0a0d12; }
     #status { margin-top: 12px; color: var(--muted); font-size: 12px; min-height: 1em; }
     #error { color: #ff8a8a; }
+    @media (max-width: 520px) { .card { padding: 20px 18px; } .keys { grid-template-columns: 1fr; gap: 2px; } .keys span { margin-bottom: 6px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>

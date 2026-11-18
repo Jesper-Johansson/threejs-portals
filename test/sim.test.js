@@ -106,19 +106,23 @@ test('two floor portals: fall up onto the ceiling and walk into the exit shaft',
   assert.ok(t !== null, `reached exit (player at ${p.center.toArray().map((x) => x.toFixed(2))}), input ${JSON.stringify(input)}`);
 });
 
-test('jumping into a ceiling portal flips you 180 degrees and keeps your view direction', () => {
+test('going up into a ceiling portal and out of a floor portal rolls the view 180 degrees but keeps the look direction', () => {
   const g = new Game(buildLevel());
   run(g, 0.3);
-  const eye = g.player.eye(new Vector3());
-  const fwdBefore = g.player.forward(new Vector3());
-  // Ceiling portal directly above, exit on the floor elsewhere... use the south wall exit (faces +Z).
-  place(g, 0, [eye.x, eye.y, eye.z], [0, 1, 0.0001], new Vector3(0, 1, 0), new Vector3(0, 0, 1));
-  place(g, 1, [0, 1, 6], [0, -1, 0.0001], new Vector3(0, 1, 0), new Vector3(0, 0, 1));
-  // Can't reach a 7m ceiling by jumping; instead check the transform math directly.
-  const p0 = g.world.portals[0];
-  const dir = p0.transformDirection(new Vector3(0, 1, 0));
-  assert.ok(dir.dot(new Vector3(0, 1, 0)) > 0.99, 'going up into ceiling portal exits up out of the floor portal');
-  assert.ok(fwdBefore.length() > 0.99);
+  const p = g.player;
+  const look = new Vector3(0.6, 0.2, 0.77).normalize();
+  p.spawn(new Vector3(0, 1.5, 4), look);
+  const ceiling = place(g, 0, [0, 1.5, 4], [0, 1, 0.5], new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+  place(g, 1, [0, 1.5, 4], [0, -1, 0.9], new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+  const fwdBefore = ceiling.transformDirection(p.forward(new Vector3()));
+  p.teleport(ceiling);
+  assert.equal(axisName(p.g), '+Y', 'exiting a floor portal makes up the new down');
+  for (let i = 0; i < 90; i++) p.updateOrientation(1 / 60);
+  assert.ok(p.upSmooth.dot(new Vector3(0, -1, 0)) > 0.999, 'view up now points to world -Y');
+  const fwdAfter = p.forward(new Vector3());
+  assert.ok(fwdAfter.angleTo(fwdBefore) < 0.05, `look direction kept (off by ${fwdAfter.angleTo(fwdBefore).toFixed(3)} rad)`);
+  const camUp = p.cameraUp(new Vector3());
+  assert.ok(camUp.dot(new Vector3(0, -1, 0)) > 0.9, 'camera rolled upright for the new gravity');
 });
 
 test('walking into a wall portal at floor level', () => {
@@ -206,4 +210,45 @@ test('closing a portal while standing in its hole pushes you back out', () => {
   g.clearPortals();
   run(g, 0.5);
   assert.ok(g.player.grounded && Math.abs(g.player.center.y - 0.9) < 0.02, `standing on the floor again (y=${g.player.center.y})`);
+});
+
+test('chamber 2 is solvable: fall onto the east wall, walk over the pit, drop back down from the ceiling', () => {
+  const g = new Game(buildLevel());
+  g.warp(1);
+  const p = g.player;
+  p.spawn(new Vector3(0, 1.5, 15.5), new Vector3(0, 0, 1));
+  run(g, 0.2);
+  place(g, 0, [0, 1.5, 15.5], [0, -1, 0.0001], new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+  place(g, 1, [0, 3, 15], [-1, 0, 0]);
+  run(g, 3);
+  assert.equal(axisName(p.g), '+X');
+  assert.ok(p.grounded && p.center.x > 2, `on the east wall (${p.center.toArray().map((x) => x.toFixed(2))})`);
+  assert.ok(p.health > 0);
+  // Walk along +Z across the pit while standing on the wall.
+  run(g, 6, () => {
+    const b = p.moveBasis();
+    const dir = new Vector3(0, 3 - p.center.y, 32 - p.center.z).normalize();
+    return { moveY: b.fwd.dot(dir), moveX: b.right.dot(dir) };
+  }, () => p.center.z > 31.5);
+  assert.ok(p.center.z > 31, `crossed the pit (z=${p.center.z.toFixed(2)})`);
+  // Portal at our feet on the east wall, exit on the far ceiling.
+  const eye = p.eye(new Vector3());
+  place(g, 0, [eye.x, eye.y, eye.z], [1, 0, 0.0001], new Vector3(-1, 0, 0), new Vector3(0, 0, 1));
+  place(g, 1, [0, 3, 31], [0, 1, 0.0001], new Vector3(-1, 0, 0), new Vector3(0, 0, 1));
+  run(g, 3);
+  assert.equal(axisName(p.g), '-Y', 'gravity back to normal');
+  assert.ok(p.grounded && Math.abs(p.center.y - 0.9) < 0.05 && p.center.z > 29, `on the far landing (${p.center.toArray().map((x) => x.toFixed(2))})`);
+  assert.ok(p.health > 0, 'alive');
+});
+
+test('floor + ceiling portals shot facing the same way keep your heading (pure vertical translation)', () => {
+  const g = new Game(buildLevel());
+  run(g, 0.2);
+  const fwd = new Vector3(0, 0, 1);
+  const a = place(g, 0, [0, 1.5, 4], [0, -1, 0.6], new Vector3(0, 1, 0), fwd);
+  const b = place(g, 1, [0, 1.5, 4], [0, 1, 0.6], new Vector3(0, 1, 0), fwd);
+  const d = a.transformDirection(new Vector3(0.3, -1, 0.5).normalize());
+  const expected = new Vector3(0.3, -1, 0.5).normalize();
+  assert.ok(d.distanceTo(expected) < 1e-6, `direction preserved, got ${d.toArray()}`);
+  assert.ok(b.up.equals(a.up));
 });

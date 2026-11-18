@@ -36,7 +36,7 @@ export class GameView {
       scene.add(plane);
     }
 
-    scene.add(new THREE.HemisphereLight(0xdde6ff, 0x30302a, 0.9));
+    scene.add(new THREE.HemisphereLight(0xdde6ff, 0x5a5850, 1.3));
     const sun = new THREE.DirectionalLight(0xffffff, 0.9);
     sun.position.set(0.4, 1, 0.25);
     scene.add(sun);
@@ -75,10 +75,10 @@ export class GameView {
     this.buttons = game.buttons.map((b) => {
       const pressed = uniform(0);
       const group = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(b.size * 0.62, b.size * 0.66, 0.08, 40), doorMaterial());
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(b.size * 0.45, b.size * 0.48, 0.12, 40), buttonPadMaterial(pressed));
-      base.position.y = 0.04;
-      pad.position.y = 0.1;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(b.size * 0.62, b.size * 0.66, 0.06, 40), doorMaterial());
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(b.size * 0.45, b.size * 0.48, 0.08, 40), buttonPadMaterial(pressed));
+      base.position.y = 0.03;
+      pad.position.y = 0.08; // top flush with the physical pad (0.12 off the wall)
       group.add(base, pad);
       // Cylinder axis (+Y) -> button normal
       group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.n);
@@ -173,7 +173,7 @@ export class GameView {
     const h = p.height;
     // Capsule is 1.74 tall; squash when crouched and keep the head near the eye.
     g.scale.set(1, h / 1.8, 1);
-    g.position.copy(p.eye(new THREE.Vector3())).addScaledVector(up, P_EYE_TO_CENTER(h));
+    g.position.copy(p.eye(new THREE.Vector3())).addScaledVector(up, -(h / 2 - CFG.player.eyeFromTop));
     g.visible = !p.dead;
     const pb = boxFromCenter(p.center, p.half);
     const portal = this.portalFor(pb);
@@ -187,7 +187,7 @@ export class GameView {
     for (const vb of this.buttons) {
       vb.anim += ((vb.b.pressed ? 1 : 0) - vb.anim) * Math.min(1, dt * 12);
       vb.pressed.value = vb.anim;
-      vb.pad.position.y = 0.1 - 0.07 * vb.anim;
+      vb.pad.position.y = 0.08 - 0.03 * vb.anim;
     }
     for (const vd of this.doors) {
       vd.mesh.position.y = vd.d.open * 3.05;
@@ -206,9 +206,4 @@ export class GameView {
       }
     }
   }
-}
-
-// Avatar group origin is the capsule center; place it relative to the eye.
-function P_EYE_TO_CENTER(h) {
-  return -(h / 2 - CFG.player.eyeFromTop);
 }

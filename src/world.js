@@ -227,11 +227,12 @@ export class World {
     const plane = hit.point.getComponent(axis);
 
     // Portal "up": the shooter's up projected onto the surface; on floors/ceilings use look direction.
+    // Floors and ceilings both point "up" along the look direction, so a floor + ceiling pair shot while
+    // facing the same way keeps your horizontal heading when you fall through.
     let u = up.clone().addScaledVector(n, -up.dot(n));
     if (u.lengthSq() < 0.25) {
       u = fwd.clone().addScaledVector(n, -fwd.dot(n));
-      if (n.dot(up) < 0) u.negate(); // ceiling: top of portal points back toward the shooter
-      if (u.lengthSq() < 1e-6) u = AXIS_VECTORS[(axis + 1) % 3].clone();
+      if (u.lengthSq() < 1e-8) u = AXIS_VECTORS[(axis + 1) % 3].clone();
     }
     snapToAxis(u, u);
     const right = new Vector3().crossVectors(u, n);
