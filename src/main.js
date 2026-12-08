@@ -125,11 +125,12 @@ async function start() {
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
   const camPos = new THREE.Vector3();
 
-  function frame(fixedDt, skipRender = false) {
+  // `opts.dt` forces a fixed timestep (manual stepping); otherwise real elapsed time, clamped.
+  function frame(opts = {}) {
     const now = performance.now();
     const rawDt = (now - last) / 1000;
     last = now;
-    const dt = typeof fixedDt === 'number' ? fixedDt : Math.min(rawDt, 1 / 30);
+    const dt = Math.min(Math.max(opts.dt ?? rawDt, 0), 1 / 30);
     fpsAcc += rawDt; fpsFrames++;
     if (fpsAcc > 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
 
@@ -153,7 +154,7 @@ async function start() {
     camera.quaternion.copy(p.camQuat);
     camera.updateMatrixWorld(true);
 
-    if (!skipRender) portals.render(offscreenRT);
+    if (!opts.skipRender) portals.render(offscreenRT);
 
     // HUD
     hud.arcs[0].classList.toggle('on', !!game.world.portals[0]);
@@ -172,8 +173,9 @@ async function start() {
     hud.debug.textContent = `${backend} · ${fps.toFixed(0)} fps · ${portals.stats.renders} passes`;
   }
   // ?manual: no animation loop; advance with __gp.step() (headless tests on slow software GPUs).
-  if (!params.has('manual')) renderer.setAnimationLoop(frame);
-  const step = (n = 1, dtStep = 1 / 60) => { for (let i = 0; i < n; i++) frame(dtStep, i < n - 1); };
+  // three.js calls the loop with (time, xrFrame); don't let those leak into frame()'s options.
+  if (!params.has('manual')) renderer.setAnimationLoop(() => frame());
+  const step = (n = 1, dtStep = 1 / 60) => { for (let i = 0; i < n; i++) frame({ dt: dtStep, skipRender: i < n - 1 }); };
 
   // Offscreen capture (works where the canvas can't present, e.g. headless WebGPU). Returns a PNG data URL.
   // Renders to a half-float target and applies the same Neutral tone mapping + sRGB encoding as the screen.

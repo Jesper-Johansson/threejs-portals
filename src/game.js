@@ -162,6 +162,8 @@ export class Game {
    * input: { lookDX, lookDY, moveX, moveY, jumpPressed, crouch, fire: [bool,bool], usePressed }
    */
   update(dt, input) {
+    // Physics is tuned for small steps; never let a hitch (or a bad caller) simulate a huge jump.
+    dt = Math.min(Math.max(dt || 0, 0), 1 / 20);
     this.time += dt;
     const p = this.player;
 

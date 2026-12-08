@@ -252,3 +252,15 @@ test('floor + ceiling portals shot facing the same way keep your heading (pure v
   assert.ok(d.distanceTo(expected) < 1e-6, `direction preserved, got ${d.toArray()}`);
   assert.ok(b.up.equals(a.up));
 });
+
+test('a huge timestep (e.g. a hitch, or a bad caller) cannot fling the player out of the level', () => {
+  const g = new Game(buildLevel());
+  run(g, 0.3);
+  const deaths = [];
+  const emit = g.emit.bind(g);
+  g.emit = (type, data) => { if (type === 'death') deaths.push(type); emit(type, data); };
+  for (let i = 0; i < 30; i++) g.update(5000 + i * 16, { moveX: 0, moveY: 0 });
+  assert.equal(deaths.length, 0, 'no deaths');
+  assert.equal(g.state, 'play');
+  assert.ok(g.player.grounded && Math.abs(g.player.center.y - 0.9) < 0.02, `still standing at spawn (y=${g.player.center.y})`);
+});

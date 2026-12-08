@@ -89,4 +89,7 @@ Headless simulations of the gameplay rules (no rendering): wall exits, the wall 
 walking through floor-level wall portals, carrying a cube through a portal, the 180° roll after a ceiling portal,
 death and respawn, and full runs through chambers 2 and 3.
 
+`scripts/smoke-test.cjs` is a browser smoke test (needs Playwright): it runs the real game loop, clicks the start
+screen, holds W, and fails if you die, don't move, or the page throws.
+
 `npm run build:page` packages the game as a single HTML file (three.js from jsDelivr) in `dist/gravity-portals.html`.
